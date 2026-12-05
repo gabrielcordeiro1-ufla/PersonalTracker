@@ -237,3 +237,27 @@
 - Motivo: A demonstração da AV1 exige reprodução acelerada com injeção de falha e números na tela. Falhas pré-definidas e semente fixa tornam a demonstração repetível diante da turma.
 - Consequências: O registro embutido é o da caminhada gravada com o GPSLogger, com longitude deslocada e horário relativo (D-22). A pausa entre janelas na tela é só visual.
 - Decidido por: Gabriel e Luís Otávio, em 19/10.
+
+## D-31 — Instrumentação das Tarefas
+- Data: 18/11/2026
+- Decisão: Profiler registra o tempo de cada execução de tarefa e guarda as últimas 2048 amostras por tarefa; contagem, média, desvio (método de Welford), mínimo e máximo valem para todas as amostras, e os percentis valem para a janela. O Ci de projeto é o máximo medido.
+- Alternativas consideradas: Guardar todas as amostras; usar a mediana como Ci.
+- Motivo: Memória constante, como o resto do sistema. O máximo é conservador, e a análise de escalonabilidade precisa do pior caso, não do típico.
+- Consequências: Os percentis só enxergam as últimas 2048 execuções. O Ci máximo pode ser inflado por um evento raro, o que deixa a conclusão de escalonabilidade pessimista.
+- Decidido por: Gabriel e Luís Otávio, em 18/11.
+
+## D-32 — Análise de Escalonabilidade
+- Data: 18/11/2026
+- Decisão: Prioridade fixa com atribuição Rate Monotonic (período menor, prioridade maior; empate pela ordem de declaração). Tempo de resposta por iteração (Burns e Wellings), com bloqueio B e jitter J, e prazo igual ao período. B é o maior tempo medido com o lock do buffer tomado. O teste de utilização de Liu e Layland é reportado, mas tratado como suficiente, não necessário.
+- Alternativas consideradas: Só o teste de utilização; análise por Earliest Deadline First.
+- Motivo: O teste de utilização é pessimista e pode reprovar conjuntos escalonáveis; o tempo de resposta usa os Ci medidos. A disciplina e o roteiro pedem prioridade fixa.
+- Consequências: A tela do app roda na thread principal e é tratada, de forma conservadora, como tarefa periódica de menor prioridade que compete pela CPU. O analisador exige prazo menor ou igual ao período.
+- Decidido por: Gabriel e Luís Otávio, em 18/11.
+
+## D-33 — Ensaio de Prazo sob Carga
+- Data: 18/11/2026
+- Decisão: A mesma tarefa periódica de aquisição roda numa JVM com tantas threads de carga quantos forem os processadores (no mínimo 2), com período e prazo de 100 ms por 60 ciclos, depois de um aquecimento descartado. Resposta = fim da execução menos a liberação prevista; prazo perdido = resposta maior que o período.
+- Alternativas consideradas: Medir só no aparelho; período de 1 s.
+- Motivo: Reproduzível por qualquer integrante com o Gradle, e o período menor dá mais ciclos em poucos segundos.
+- Consequências: Uma JVM de uso geral não dá garantia de tempo real, então o resultado vale como evidência de folga sob carga, não como prova de tempo real rígido. Os números do aparelho vêm da tela Desempenho e do registro de 30 minutos.
+- Decidido por: Gabriel e Luís Otávio, em 18/11.
