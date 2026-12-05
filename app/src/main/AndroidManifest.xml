@@ -40,6 +40,10 @@
             android:name=".PerformanceActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".AgentActivity"
+            android:exported="false" />
+
         <service
             android:name=".service.AcquisitionService"
             android:exported="false"

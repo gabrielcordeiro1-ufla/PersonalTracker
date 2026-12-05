@@ -14,4 +14,10 @@
     <string name="button_loss">Perda 30% + saltos</string>
     <string name="button_performance">Desempenho e escalonabilidade</string>
     <string name="performance_title">Desempenho e escalonabilidade</string>
+    <string name="button_agent">Agente e modelo substituível</string>
+    <string name="agent_title">Agente com abstenção e modelo substituível</string>
+    <string name="agent_hint">Escolha um ensaio. O trajeto gravado recebe 3 saltos de 40 m (semente fixa) e o agente decide a cada janela. O \"modelo\" é uma simulação.</string>
+    <string name="button_rules">Só regras (sem modelo)</string>
+    <string name="button_model">Com modelo (simulado)</string>
+    <string name="button_remove_model">Remover o modelo em execução</string>
 </resources>

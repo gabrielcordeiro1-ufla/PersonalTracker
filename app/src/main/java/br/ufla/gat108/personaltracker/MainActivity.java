@@ -68,6 +68,7 @@ public class MainActivity extends AppCompatActivity {
         binding.stopButton.setOnClickListener(v -> stopService(new Intent(this, AcquisitionService.class)));
         binding.replayButton.setOnClickListener(v -> startActivity(new Intent(this, ReplayActivity.class)));
         binding.performanceButton.setOnClickListener(v -> startActivity(new Intent(this, PerformanceActivity.class)));
+        binding.agentButton.setOnClickListener(v -> startActivity(new Intent(this, AgentActivity.class)));
     }
 
     @Override
