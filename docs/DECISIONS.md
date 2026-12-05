@@ -293,3 +293,63 @@
 - Motivo: Future.cancel não interrompe uma chamada nativa em execução, então não dá para garantir o cancelamento. Marcar o motor como ocupado evita empilhar chamadas.
 - Consequências: A inferência que estourou continua gastando CPU até terminar. Esse é o limite reconhecido no relatório.
 - Decidido por: Gabriel e Luís Otávio, em 22/11.
+
+## D-38 — Cifra em Repouso e Chave
+- Data: 24/11/2026
+- Decisão: AES-256-GCM, com o IV gerado pela própria cifra a cada cifragem (12 bytes) e tag de 128 bits, formato [tamanho do IV][IV][cifrado + tag]. A chave fica no Android Keystore. Cada campo sensível leva um AAD com tipo, instante e nome do campo.
+- Alternativas consideradas: Biblioteca que cifra o banco inteiro; IV derivado de contador; chave guardada em arquivo.
+- Motivo: A rubrica avalia a nossa implementação de AES-GCM (D-04). O IV aleatório é exigido pelo Keystore e evita a reutilização de IV, que destrói o GCM. O AAD impede trocar blobs entre linhas ou colunas.
+- Consequências: Perder a chave (desinstalar o app) torna os dados ilegíveis, por projeto. Com IV de 96 bits aleatório, o risco de colisão é desprezível para o volume de eventos.
+- Decidido por: Gabriel e Luís Otávio, em 24/11.
+
+## D-39 — O que Fica em Claro
+- Data: 24/11/2026
+- Decisão: Tipo e instante do evento ficam em claro; latitude, longitude e detalhe, cifrados. O registro de aquisição não grava coordenadas.
+- Alternativas consideradas: Cifrar tudo; guardar a posição em claro.
+- Motivo: Tipo e instante permitem listar e ordenar sem decifrar. A posição é o dado sensível.
+- Consequências: Quem tem o banco vê que houve eventos e quando, não onde. Declarado no modelo de ameaça.
+- Decidido por: Gabriel e Luís Otávio, em 24/11.
+## D-40 — Malha Térmica
+- Data: 24/11/2026
+- Decisão: Quatro níveis pela temperatura do aparelho (normal, 38 °C, 42 °C, 45 °C), com histerese de 2 °C. Cada nível impõe um período mínimo (1000, 2000, 5000 ms); no crítico a aquisição é pausada. O período efetivo é o maior entre o pedido do agente e o mínimo térmico.
+- Alternativas consideradas: Controle proporcional contínuo; limite único sem histerese.
+- Motivo: Níveis discretos são auditáveis e a histerese impede oscilar na fronteira (testado: 100 leituras em torno de 38 °C geram uma só mudança).
+- Consequências: Os limites são valores de projeto, não calibrados por aparelho. A temperatura vem da bateria.
+- Decidido por: Gabriel e Luís Otávio, em 24/11.
+
+## D-41 — Frota: Hub, Transporte e Fusão
+- Data: 24/11/2026
+- Decisão: Um nó é o hub (escuta); os demais iniciam as trocas, assim só o hub precisa ser alcançável. Transporte: HTTP mínimo sobre socket, corpo cifrado com AES-GCM e chave derivada de uma senha de pareamento (PBKDF2, 100 mil iterações). Deriva de relógio no formato NTP (menor atraso entre as rodadas). Fusão por janela temporal de 5 s e tolerância de 2 células de posição, sem tolerância bizantina.
+- Alternativas consideradas: Descoberta por multicast; servidor em todos os nós; fusão por consenso 3f+1.
+- Motivo: Funciona com um emulador (que não aceita conexões de fora), é simples de testar e atende ao critério. O consenso bizantino está fora do escopo (Figura 15).
+- Consequências: Um nó pareado pode forjar observações. O hub é ponto único de falha e referência de relógio.
+- Decidido por: Gabriel e Luís Otávio, em 24/11.
+
+## D-42 — Permissão de Rede e Limite à Rede Local
+- Data: 24/11/2026
+- Decisão: O aplicativo passa a declarar INTERNET, exigida por sockets. O cliente da frota só conecta a endereços da rede local (127/8, 10/8, 172.16/12, 192.168/16, 169.254/16) e recusa nomes de host. Os quadros levam a posição quantizada em células de ~110 m.
+- Alternativas consideradas: Não ter a frota; permitir qualquer endereço.
+- Motivo: A capacidade 9 exige cooperação entre nós. A restrição à rede local e a minimização mantêm a garantia de que nenhum dado pessoal sai da rede local.
+- Consequências: O argumento "o manifesto não declara internet" deixa de valer; vale a inspeção de tráfego e a busca no código.
+- Decidido por: Gabriel e Luís Otávio, em 24/11.
+
+## D-43 — Malha térmica dentro do serviço
+- Data: 24/11/2026
+- Decisão: o AcquisitionService lê a temperatura da bateria (BatteryManager.EXTRA_TEMPERATURE, décimos de °C) a cada 10 s numa thread própria e passa ao ThermalMonitor. O período efetivo é o maior entre o pedido (agente/tela) e o mínimo do nível (38/42/45 °C → 2000/5000 ms/pausa, histerese de 2 °C). Quando muda, o serviço cancela a tarefa, refaz o requestLocationUpdates e reagenda. Em nível crítico, GPS e tarefa ficam parados até esfriar.
+- Motivo: a temperatura é a grandeza física que fecha a malha; ler a cada 10 s custa pouco e a térmica varia devagar. Histerese evita oscilar na fronteira.
+- Alternativas: ler a temperatura da CPU (exige APIs/permissões instáveis entre fabricantes); reagir no ciclo de 1 s (custo sem ganho).
+- Limite conhecido: é a temperatura da bateria, não da CPU; no emulador é simulada com dumpsys battery. A lógica de decisão é Java puro, testada em JVM; a integração foi verificada só por compilação/execução no Android.
+- Decidido por: Gabriel e Luís Otávio, em 24/11.
+
+## D-44 — Telas de segurança e frota finas, lógica em classes puras
+- Data: 24/11/2026
+- Decisão: SecurityActivity e FleetActivity só ligam botões a classes testadas (SecurityDemo, FleetReport, HostPort, FleetNode). Keystore, SQLite e sockets rodam em ExecutorService, nunca na thread de interface. O banco events.db fica fora do backup, pois a chave do Keystore não é copiada e o arquivo restaurado seria ilegível.
+- Motivo: o que importa para a nota (cifra, adulteração detectada, fusão com correção de relógio) fica coberto por testes de JVM; a tela só exibe.
+- Decidido por: Gabriel e Luís Otávio, em 24/11.
+
+## D-45 — Permissão INTERNET e política de rede
+- Data: 24/11/2026
+- Decisão: INTERNET entra no manifesto porque a frota usa sockets. O argumento de privacidade passa a ser: apenas o pacote fleet abre sockets; NodeClient recusa qualquer endereço fora de 127/8, 10/8, 172.16/12, 192.168/16 e 169.254/16; o tráfego é cifrado com AES-256-GCM (chave PBKDF2 100 mil iterações da senha de pareamento); não há serviço em nuvem.
+- Motivo: a permissão sozinha não impede envio para a internet; a barreira real é a lista de endereços aplicada no cliente e a inspeção do tráfego.
+- Demonstração: emuladores com adb forward tcp:9000 tcp:8080; o deslocamento de relógio digitado na tela é simulado (rotulado como tal), pois emuladores compartilham o relógio do PC.
+- Decidido por: Gabriel e Luís Otávio, em 24/11.
