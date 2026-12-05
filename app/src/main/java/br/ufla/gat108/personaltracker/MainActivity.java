@@ -71,6 +71,7 @@ public class MainActivity extends AppCompatActivity {
         binding.agentButton.setOnClickListener(v -> startActivity(new Intent(this, AgentActivity.class)));
         binding.securityButton.setOnClickListener(v -> startActivity(new Intent(this, SecurityActivity.class)));
         binding.fleetButton.setOnClickListener(v -> startActivity(new Intent(this, FleetActivity.class)));
+        binding.learningButton.setOnClickListener(v -> startActivity(new Intent(this, LearningActivity.class)));
     }
 
     @Override

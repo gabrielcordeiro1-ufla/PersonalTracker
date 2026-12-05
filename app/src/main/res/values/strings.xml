@@ -42,4 +42,10 @@
     <string name="button_fleet_sync">4. Sincronizar relógio com o hub</string>
     <string name="button_fleet_push">5. Enviar e receber eventos</string>
     <string name="button_fleet_fuse">6. Ver fusão (sem e com correção)</string>
+    <string name="button_learning">Lugares e predição (aprendizado)</string>
+    <string name="learning_title">Aprendizado online de lugares</string>
+    <string name="learning_where">Coloque os CSVs do GPSLogger nesta pasta (no emulador, com adb push):\n%1$s\n\nDepois toque em \"Aprender e validar\".</string>
+    <string name="learning_running">Aprendendo…</string>
+    <string name="learning_empty">Nenhum CSV em:\n%1$s</string>
+    <string name="button_learn_run">Aprender e validar</string>
 </resources>

@@ -54,6 +54,10 @@
             android:name=".FleetActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".LearningActivity"
+            android:exported="false" />
+
         <service
             android:name=".service.AcquisitionService"
             android:exported="false"
