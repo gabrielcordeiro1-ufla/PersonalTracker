@@ -261,3 +261,35 @@
 - Motivo: Reproduzível por qualquer integrante com o Gradle, e o período menor dá mais ciclos em poucos segundos.
 - Consequências: Uma JVM de uso geral não dá garantia de tempo real, então o resultado vale como evidência de folga sob carga, não como prova de tempo real rígido. Os números do aparelho vêm da tela Desempenho e do registro de 30 minutos.
 - Decidido por: Gabriel e Luís Otávio, em 18/11.
+
+## D-34 — Agente como Código e Motor Substituível
+- Data: 22/11/2026
+- Decisão: O agente (AgentLoop) é código nosso: percebe (AgentContext), decide (motor atrás da interface InferenceEngine), valida (OutputValidator), age (ToolRegistry) e reconfigura a camada 1. O RuleEngine determinístico é obrigatório e é o recuo seguro; o motor com modelo é opcional. Ambos devolvem texto que passa pelo mesmo validador.
+- Alternativas consideradas: Deixar o modelo executar ações diretamente; agente embutido no motor.
+- Motivo: Um modelo compacto erra o formato, então a validação e o recuo têm de ser nossos. O sistema precisa continuar funcionando sem o modelo (degradação graciosa).
+- Consequências: O modelo só influencia o sistema por ferramentas do catálogo. Trocar ou remover o motor não exige mudar o agente.
+- Decidido por: Gabriel e Luís Otávio, em 22/11.
+
+## D-35 — Catálogo de Ferramentas e Validação de Saída
+- Data: 22/11/2026
+- Decisão: Cinco ferramentas com esquema (emitir_alerta, ajustar_limiar, ajustar_periodo_amostragem, declarar_evidencia_insuficiente, nenhuma_acao). A saída do motor é lida extraindo o trecho entre a primeira chave de abertura e a última de fechamento, e rejeitada se o JSON for malformado, tiver campo não previsto, ferramenta desconhecida, ou argumento ausente, a mais, de tipo errado ou fora da faixa. O JSON é lido por um leitor próprio (MiniJson).
+- Alternativas consideradas: org.json (como sugerido na decisão D-05); biblioteca baseada em reflexão.
+- Motivo: Um leitor próprio e mínimo roda igual na JVM dos testes e no Android, sem acrescentar dependência ao teste.
+- Consequências: Os argumentos fora da faixa são recusados e nunca aplicados. Isso altera a escolha da D-05 para a chamada de ferramenta, e fica registrado aqui.
+- Decidido por: Gabriel e Luís Otávio, em 22/11.
+
+## D-36 — Abstenção e Corroboração
+- Data: 22/11/2026
+- Decisão: O RuleEngine tem quatro saídas. Abstém-se com janela curta, silêncio do GPS ou acurácia muito ruim, e com erro grosseiro de evidência fraca (z abaixo de 1,3 vezes o limiar). O agente converte em abstenção qualquer alerta de erro grosseiro que o detector não confirmou. A abstenção é por limiar, não por predição conforme.
+- Alternativas consideradas: Alertar sempre que o detector remover um fix; abstenção calibrada por predição conforme (Angelopoulos e Bates).
+- Motivo: Para dado de localização, a resposta certa à dúvida é abster-se, não alertar com evidência fraca. A predição conforme dá garantia de cobertura, mas está fora do escopo da disciplina.
+- Consequências: O relatório deve dizer que é abstenção por limiar, uma aproximação. Saltos de 15 a 20 m, com evidência fraca, levam à abstenção.
+- Decidido por: Gabriel e Luís Otávio, em 22/11.
+
+## D-37 — Orçamento de Latência e Limite do Cancelamento
+- Data: 22/11/2026
+- Decisão: O motor principal tem 500 ms por decisão, numa thread própria. Se estourar, a decisão sai do RuleEngine. Enquanto uma chamada anterior ainda executa, o motor é tratado como ocupado e não é chamado de novo.
+- Alternativas consideradas: Cancelar a inferência; esperar sem limite.
+- Motivo: Future.cancel não interrompe uma chamada nativa em execução, então não dá para garantir o cancelamento. Marcar o motor como ocupado evita empilhar chamadas.
+- Consequências: A inferência que estourou continua gastando CPU até terminar. Esse é o limite reconhecido no relatório.
+- Decidido por: Gabriel e Luís Otávio, em 22/11.
