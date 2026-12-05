@@ -373,3 +373,43 @@
 - Decisão: os CSVs do GPSLogger ficam em dados_gpslogger/ (no .gitignore). A evidência usa só identificadores de lugar, sem coordenadas. No emulador os CSVs entram com adb push na pasta de arquivos do app.
 - Motivo: localização pessoal em repositório público; LGPD citada na própria PROPOSAL.
 - Decidido por: Gabriel e Luís Otávio, em 28/11.
+
+## D-49 — Padrão recorrente por rota (corredor) e previsão de posição
+- Data: 04/12/2026
+- Decisão: com os dados disponíveis, o padrão recorrente é a rota: quatro caminhadas (9/10, 10/10 x2, 25/11) percorrem o mesmo corredor de ~0,5 km, nos dois sentidos, com 87% a 100% de sobreposição em células de 15 m. O modelo aprende, online, para onde o deslocamento segue: contexto = célula atual + célula anterior distinta (direção), destino a 30 s, tabela fixa de 1024 contextos x 3 destinos. Previsão só com pelo menos 2 observações; senão, abstenção.
+- Validação: treino nos dias mais antigos, modelo congelado, teste no dia retido mais recente (25/11). Métrica: erro em metros da posição prevista, contra duas bases físicas nas mesmas amostras: velocidade constante dos últimos ~5 s e permanecer parado.
+- Motivo: a previsão de lugares exige paradas longas repetidas em vários dias, que não foram gravadas (só 3 paradas de 2 min ou mais em 6 dias); a rota já se repete nos dados. Os dois modelos foram mantidos: lugares (com demonstração sintética rotulada) e rota (com dados reais).
+- Limitação: o dia retido é uma caminhada; as previsões dentro dela são correlacionadas, e há poucos dias de treino. A vantagem sobre a velocidade constante aparece em 30 e 45 s; em 20 s os dois empatam. O dia de veículo em outra cidade (27/11) gera abstenção total, como esperado.
+- Decidido por: Gabriel e Luís Otávio, em 04/12.
+
+## D-50 — As quatro métricas do ensaio cego
+- Data: 04/12/2026
+- Decisão: Acurácia entre as decisões tomadas, taxa de abstenção, taxa de saída inválida do motor principal e latência da decisão (mediana e p95), iguais para os dois motores. Recall de salto e falso alarme aparecem como detalhe da acurácia.
+- Alternativas consideradas: F1 ou acurácia contando abstenção como erro; custo de energia por decisão.
+- Motivo: A abstenção é uma saída legítima do agente (capacidade 8); contá-la como erro esconderia a diferença entre "errou" e "recusou decidir". Separar acurácia de abstenção é a forma padrão de avaliar um classificador com opção de rejeição. A saída inválida e a latência são o que muda quando se troca o motor; as duas primeiras são o que o usuário sente.
+- Consequências: A acurácia, sozinha, pode subir se o motor se abstiver mais; por isso as duas são sempre lidas juntas. A latência medida no computador não vale para o aparelho.
+- Decidido por: Gabriel e Luís Otávio, em 04/12.
+
+## D-51 — Protocolo do ensaio cego
+- Data: 04/12/2026
+- Decisão: Avaliar só em dias retidos (a regra de 30% da capacidade 7), com os limiares do RuleEngine congelados antes. Verdade de terreno separada do contexto que o motor recebe, ordem dos ensaios embaralhada por semente, motores sob rótulos anônimos sorteados e revelados após a pontuação, mais um controle negativo (motor que nunca age).
+- Alternativas consideradas: Validação cruzada sobre todos os dias; avaliar nas caminhadas de desenvolvimento.
+- Motivo: Os limiares foram ajustados nas caminhadas de outubro, então só dados que nenhum ajuste viu são cegos. O controle negativo prova que o protocolo distingue um motor ruim de um bom.
+- Consequências: Os dias retidos têm poucos fixes (janelas com passo 15, 50% de sobreposição), então os ensaios vizinhos não são independentes e o intervalo de confiança real é maior que o número sugere. Janelas "sem falha" são reais e podem ter erro natural, que conta como falso alarme. Sem a pasta dados_gpslogger/, o teste roda nas caminhadas de desenvolvimento e marca a evidência como NÃO CEGA.
+- Decidido por: Gabriel e Luís Otávio, em 04/12.
+
+## D-52 — Experimento de Amdahl
+- Data: 04/12/2026
+- Decisão: Carga = ciclo do agente (reconciliação da janela + decisão) sobre janelas independentes; p = 1, 2, 4 e 8 fios; cinco repetições por configuração depois de aquecimento; speedup com média e desvio; fração paralelizável estimada por Karp-Flatt no maior p que não passa do número de núcleos.
+- Alternativas consideradas: Medir só o RuleEngine (rápido demais para ter fração serial mensurável); simular o prefill de um modelo.
+- Motivo: É a única carga real e disponível. Simular o prefill seria inventar o resultado.
+- Consequências: Mede o pipeline atual, não a inferência de um modelo. O prefill, que o enunciado aponta como a principal fração serial da inferência, só poderá ser medido com um modelo real, pelo mesmo arcabouço (AmdahlExperiment.Workload). Os números dependem do computador (núcleos visíveis, carga de fundo) e variam entre execuções; por isso se reporta o desvio.
+- Decidido por: Gabriel e Luís Otávio, em 04/12.
+
+## D-53 — Nível TRL declarado
+- Data: 04/12/2026
+- Decisão: TRL 4, com o 5 parcialmente atendido. Justificativa nível a nível em docs/TRL.md.
+- Alternativas consideradas: Declarar TRL 5.
+- Motivo: O modelo é simulado, a frota só rodou em emulador e o evento térmico foi provocado por comando. Declarar 5 contaria como validado o que não foi.
+- Consequências: A resposta à pergunta "o modelo agregou alguma coisa?" é "não medido": o ensaio cego mede o arcabouço (validador, recuo, métricas). O que fecha o TRL 5 está listado em docs/TRL.md.
+- Decidido por: Gabriel e Luís Otávio, em 04/12.
