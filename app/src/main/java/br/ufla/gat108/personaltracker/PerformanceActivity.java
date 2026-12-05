@@ -16,6 +16,7 @@ import br.ufla.gat108.personaltracker.profiling.Profiler;
 import br.ufla.gat108.personaltracker.profiling.RateMonotonicAnalyzer;
 import br.ufla.gat108.personaltracker.profiling.TaskSpec;
 import br.ufla.gat108.personaltracker.service.AcquisitionRuntime;
+import br.ufla.gat108.personaltracker.thermal.ThermalMonitor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -102,6 +103,15 @@ public class PerformanceActivity extends AppCompatActivity {
         AcquisitionCounters.Snapshot c = AcquisitionRuntime.counters().snapshot();
         sb.append(String.format(Locale.US, "Ciclos medidos: %d%n", c.cycles));
         sb.append(String.format(Locale.US, "Jitter do período: mín %.1f ms, máx %.1f ms%n", c.minIntervalMs, c.maxIntervalMs));
+        ThermalMonitor th = AcquisitionRuntime.thermal();
+        sb.append("\nMalha térmica (lida a cada 10 s)\n");
+        sb.append(Double.isNaN(th.temperatureC()) ? "Temperatura: sem leitura ainda\n"
+                : String.format(Locale.US, "Temperatura: %.1f °C | nível %s%n", th.temperatureC(), th.level()));
+        sb.append(String.format(Locale.US, "Período pedido: %d ms | efetivo: %s%n",
+                AcquisitionRuntime.requestedPeriodMs(), th.effectivePeriodMs() == 0 ? "PAUSADO" : th.effectivePeriodMs() + " ms"));
+        for (String line : th.log()) {
+            sb.append("  ").append(line).append('\n');
+        }
         sb.append("\nCi de projeto = máximo medido. B = maior tempo que o lock do buffer ficou tomado. "
                 + "R = tempo de resposta calculado (prioridade fixa, Rate Monotonic).");
         binding.performanceText.setText(sb.toString());

@@ -7,8 +7,10 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.location.LocationManager;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.HandlerThread;
 import android.os.IBinder;
@@ -20,6 +22,7 @@ import br.ufla.gat108.personaltracker.acquisition.AcquisitionCounters;
 import br.ufla.gat108.personaltracker.acquisition.CycleLogWriter;
 import br.ufla.gat108.personaltracker.acquisition.PeriodicAcquisitionTask;
 import br.ufla.gat108.personaltracker.concurrency.CircularTrackBuffer;
+import br.ufla.gat108.personaltracker.thermal.ThermalMonitor;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -31,6 +34,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -46,12 +50,16 @@ public class AcquisitionService extends Service {
 
     private static final String CHANNEL_ID = "acquisition";
     private static final int NOTIFICATION_ID = 1;
-    private static final long PERIOD_MS = 1000L;
+    private static final long THERMAL_CHECK_S = 10L;
     private static final long WAKE_LOCK_TIMEOUT_MS = 3L * 60L * 60L * 1000L;
 
     private boolean started;
     private HandlerThread gpsThread;
     private ScheduledExecutorService executor;
+    private ScheduledExecutorService thermalExecutor;
+    private ScheduledFuture<?> acquisitionFuture;
+    private PeriodicAcquisitionTask task;
+    private boolean destroyed;
     private PowerManager.WakeLock wakeLock;
     private LocationManager locationManager;
     private GpsLocationSource source;
@@ -94,22 +102,79 @@ public class AcquisitionService extends Service {
         locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         try {
             AcquisitionRuntime.setGpsEnabled(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER));
-            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, PERIOD_MS, 0f,
-                    source, gpsThread.getLooper());
+            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER,
+                    AcquisitionRuntime.requestedPeriodMs(), 0f, source, gpsThread.getLooper());
         } catch (SecurityException e) {
             stopSelf();   // permissão revogada: não há o que adquirir
             return;
         }
 
-        PeriodicAcquisitionTask task = new PeriodicAcquisitionTask(
+        task = new PeriodicAcquisitionTask(
                 source, buffer, counters, log, System::nanoTime, System::currentTimeMillis,
                 AcquisitionRuntime.profiler());
         executor = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "acquisition-1Hz"));
-        executor.scheduleAtFixedRate(task, PERIOD_MS, PERIOD_MS, TimeUnit.MILLISECONDS);
+        int period = AcquisitionRuntime.requestedPeriodMs();
+        synchronized (this) {
+            acquisitionFuture = executor.scheduleAtFixedRate(task, period, period, TimeUnit.MILLISECONDS);
+        }
+
+        // Malha térmica: a cada 10 s lê a temperatura e reconfigura o período (ver D-43)
+        thermalExecutor = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "thermal-10s"));
+        thermalExecutor.scheduleWithFixedDelay(this::checkThermal, THERMAL_CHECK_S, THERMAL_CHECK_S, TimeUnit.SECONDS);
+    }
+
+    /** Lê a temperatura da bateria (décimos de °C) e aplica o período efetivo se ele mudou. */
+    private void checkThermal() {
+        try {
+            Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (battery == null || !battery.hasExtra(BatteryManager.EXTRA_TEMPERATURE)) {
+                return;   // sem leitura: mantém o período atual
+            }
+            double tempC = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0;
+            ThermalMonitor.Change change = AcquisitionRuntime.thermal().onTemperature(
+                    tempC, AcquisitionRuntime.requestedPeriodMs(), System.currentTimeMillis());
+            if (change != null) {
+                applyPeriod(change.newPeriodMs, change.temperatureC);
+            }
+        } catch (RuntimeException e) {
+            // uma leitura ruim não pode matar a malha: scheduleWithFixedDelay cancela a tarefa se ela lançar
+            AcquisitionRuntime.counters().recordError();
+        }
+    }
+
+    /** Reagenda a aquisição com o novo período. 0 = pausa (GPS desligado até esfriar). */
+    private synchronized void applyPeriod(int periodMs, double tempC) {
+        if (destroyed || executor == null) {
+            return;
+        }
+        if (acquisitionFuture != null) {
+            acquisitionFuture.cancel(false);
+            acquisitionFuture = null;
+        }
+        try {
+            locationManager.removeUpdates(source);
+            if (periodMs > 0) {
+                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, periodMs, 0f,
+                        source, gpsThread.getLooper());
+                acquisitionFuture = executor.scheduleAtFixedRate(task, periodMs, periodMs, TimeUnit.MILLISECONDS);
+            }
+        } catch (SecurityException e) {
+            stopSelf();
+            return;
+        }
+        updateNotification(periodMs == 0
+                ? String.format(Locale.US, "PAUSADO: aparelho a %.1f °C", tempC)
+                : String.format(Locale.US, "Adquirindo a cada %d ms (%.1f °C)", periodMs, tempC));
     }
 
     @Override
     public void onDestroy() {
+        synchronized (this) {
+            destroyed = true;
+        }
+        if (thermalExecutor != null) {
+            thermalExecutor.shutdownNow();
+        }
         if (locationManager != null && source != null) {
             locationManager.removeUpdates(source);
         }
@@ -146,12 +211,25 @@ public class AcquisitionService extends Service {
         nm.createNotificationChannel(channel);
     }
 
+    private void updateNotification(String text) {
+        Intent open = new Intent(this, MainActivity.class);
+        PendingIntent pending = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE);
+        Notification n = new Notification.Builder(this, CHANNEL_ID)
+                .setContentTitle("PersonalTracker")
+                .setContentText(text)
+                .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+                .setContentIntent(pending)
+                .setOngoing(true)
+                .build();
+        ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(NOTIFICATION_ID, n);
+    }
+
     private Notification buildNotification() {
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pending = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL_ID)
                 .setContentTitle("PersonalTracker")
-                .setContentText("Adquirindo posição a cada 1 s")
+                .setContentText("Adquirindo posição")
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setContentIntent(pending)
                 .setOngoing(true)

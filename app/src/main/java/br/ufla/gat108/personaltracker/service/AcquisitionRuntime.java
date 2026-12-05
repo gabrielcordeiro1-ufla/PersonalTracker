@@ -3,6 +3,7 @@ package br.ufla.gat108.personaltracker.service;
 import br.ufla.gat108.personaltracker.acquisition.AcquisitionCounters;
 import br.ufla.gat108.personaltracker.concurrency.CircularTrackBuffer;
 import br.ufla.gat108.personaltracker.profiling.Profiler;
+import br.ufla.gat108.personaltracker.thermal.ThermalMonitor;
 
 /**
  * Estado da aquisição compartilhado entre o serviço (escreve) e a tela (lê). É um singleton
@@ -18,6 +19,8 @@ public final class AcquisitionRuntime {
     private static long startElapsedMs;
     private static String logPath = "";
     private static boolean gpsEnabled = true;
+    private static volatile int requestedPeriodMs = 1000;
+    private static ThermalMonitor thermal = new ThermalMonitor(1000);
 
     private AcquisitionRuntime() {
     }
@@ -30,6 +33,7 @@ public final class AcquisitionRuntime {
         running = true;
         startElapsedMs = elapsedRealtimeMs;
         logPath = logFilePath;
+        thermal.reset(requestedPeriodMs);
     }
 
     public static synchronized void stopSession() {
@@ -51,4 +55,16 @@ public final class AcquisitionRuntime {
     public static synchronized boolean isGpsEnabled() { return gpsEnabled; }
 
     public static synchronized void setGpsEnabled(boolean enabled) { gpsEnabled = enabled; }
+
+    public static synchronized ThermalMonitor thermal() { return thermal; }
+
+    /** Período pedido (pelo agente ou pela tela), em ms. O período efetivo também depende da temperatura. */
+    public static int requestedPeriodMs() { return requestedPeriodMs; }
+
+    public static void setRequestedPeriodMs(int ms) {
+        if (ms < 500 || ms > 5000) {
+            throw new IllegalArgumentException("Período fora de 500 a 5000 ms: " + ms);
+        }
+        requestedPeriodMs = ms;
+    }
 }

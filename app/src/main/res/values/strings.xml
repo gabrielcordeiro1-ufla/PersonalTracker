@@ -20,4 +20,26 @@
     <string name="button_rules">Só regras (sem modelo)</string>
     <string name="button_model">Com modelo (simulado)</string>
     <string name="button_remove_model">Remover o modelo em execução</string>
+    <string name="button_security">Segurança e criptografia</string>
+    <string name="security_title">Segurança dos dados em repouso</string>
+    <string name="security_hint">AES-256-GCM com chave no Android Keystore. O que vai para o disco é o bloco cifrado; a tela mostra os bytes lado a lado com o que o app lê.</string>
+    <string name="button_security_save">Gravar evento de teste (cifrado)</string>
+    <string name="button_security_show">Mostrar disco x app</string>
+    <string name="button_security_tamper">Adulterar 1 bit e tentar ler</string>
+    <string name="button_fleet">Frota de nós</string>
+    <string name="fleet_title">Frota de nós (rede local)</string>
+    <string name="fleet_hint">Um nó vira hub; os outros sincronizam o relógio, enviam eventos e recebem os dos demais. O deslocamento de relógio abaixo é SIMULADO.</string>
+    <string name="fleet_node_hint">Nome do nó</string>
+    <string name="fleet_node_default">noh-A</string>
+    <string name="fleet_password_hint">Senha de pareamento (mín. 8 caracteres)</string>
+    <string name="fleet_password_default">senha-da-frota</string>
+    <string name="fleet_offset_hint">Deslocamento SIMULADO do relógio deste nó (ms)</string>
+    <string name="fleet_hub_hint">Endereço do hub (host:porta)</string>
+    <string name="fleet_hub_default">10.0.2.2:9000</string>
+    <string name="button_fleet_create">1. Criar nó</string>
+    <string name="button_fleet_hub">2a. Iniciar como hub (porta 8080)</string>
+    <string name="button_fleet_report">3. Registrar evento agora</string>
+    <string name="button_fleet_sync">4. Sincronizar relógio com o hub</string>
+    <string name="button_fleet_push">5. Enviar e receber eventos</string>
+    <string name="button_fleet_fuse">6. Ver fusão (sem e com correção)</string>
 </resources>
