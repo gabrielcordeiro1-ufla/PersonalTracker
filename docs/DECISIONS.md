@@ -353,3 +353,23 @@
 - Motivo: a permissão sozinha não impede envio para a internet; a barreira real é a lista de endereços aplicada no cliente e a inspeção do tráfego.
 - Demonstração: emuladores com adb forward tcp:9000 tcp:8080; o deslocamento de relógio digitado na tela é simulado (rotulado como tal), pois emuladores compartilham o relógio do PC.
 - Decidido por: Gabriel e Luís Otávio, em 24/11.
+
+## D-46 — Aprendizado online de lugares sob memória constante
+- Data: 28/11/2026
+- Decisão: parada = permanência de pelo menos 120 s a até 40 m da âncora (dois fixes distantes seguidos encerram; um salto isolado é ignorado). Lugar = parada a até 75 m de um lugar conhecido; memória de 16 lugares com centro (média móvel), visitas, tempo, dias distintos; cheia, substitui o menos visitado. Previsão do próximo lugar por contadores de transição [período do dia x origem x destino] = 4 x 16 x 16 inteiros, com recuo para todos os períodos e abstenção abaixo de 2 observações.
+- Motivo: nenhuma estrutura cresce com os dados (critério de memória constante); a abstenção evita chute com pouca evidência.
+- Alternativas: guardar o histórico de paradas e recalcular (viola memória constante); cadeia de Markov de ordem 2 (precisa de muito mais dados do que temos).
+- Decidido por: Gabriel e Luís Otávio, em 28/11.
+
+## D-47 — Validação em dados retidos e ajuste da data de congelamento
+- Data: 28/11/2026
+- Decisão: o modelo é treinado, congelado e só então pontuado no dia retido; paradas em lugar desconhecido contam como erro (destino desconhecido). Retidos = 30% dos dias mais recentes (mínimo 1), como na proposta. Reportam-se três esquemas: retido, sequencial (só passado) e um dia de fora (declarado como usando dias futuros no treino). Métrica: acerto quando prevê, cobertura e acerto contando abstenção como erro, ao lado de uma base (lugar mais visitado).
+- Ajuste em relação à PROPOSAL: a data de congelamento prevista (20/10/2026) passou antes de haver dados suficientes; o congelamento passa a ser em [PREENCHER], antes de olhar qualquer resultado nos dias retidos. A lista de dias de treino e retidos é commitada nessa data.
+- Limitação: amostra pequena (poucos dias), então a métrica tem incerteza grande; isso é dito no relatório.
+- Decidido por: Gabriel e Luís Otávio, em 28/11.
+
+## D-48 — Dados reais fora do repositório
+- Data: 28/11/2026
+- Decisão: os CSVs do GPSLogger ficam em dados_gpslogger/ (no .gitignore). A evidência usa só identificadores de lugar, sem coordenadas. No emulador os CSVs entram com adb push na pasta de arquivos do app.
+- Motivo: localização pessoal em repositório público; LGPD citada na própria PROPOSAL.
+- Decidido por: Gabriel e Luís Otávio, em 28/11.
