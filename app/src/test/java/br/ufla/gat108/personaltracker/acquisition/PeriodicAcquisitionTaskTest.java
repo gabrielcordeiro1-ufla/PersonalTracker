@@ -175,4 +175,20 @@ public class PeriodicAcquisitionTaskTest {
         assertTrue("só " + f.counters.snapshot().cycles + " ciclos", f.counters.snapshot().cycles >= 8);
         assertTrue(f.counters.snapshot().errors >= 8);
     }
+
+    @Test
+    public void registraOTempoDeCadaCicloNoProfiler() {
+        Fixture f = new Fixture();
+        br.ufla.gat108.personaltracker.profiling.Profiler profiler = new br.ufla.gat108.personaltracker.profiling.Profiler();
+        PeriodicAcquisitionTask task = new PeriodicAcquisitionTask(f.source, f.buffer, f.counters,
+                new CycleLogWriter(f.logOut), f.nano::get, f.wall::get, profiler);
+
+        f.source.offer(fix(1000));
+        task.run();
+        task.run();
+        task.run();
+
+        br.ufla.gat108.personaltracker.profiling.Profiler.Stats s = profiler.stats(PeriodicAcquisitionTask.TASK_NAME);
+        assertEquals(3, s.count);
+    }
 }

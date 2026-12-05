@@ -117,4 +117,22 @@ public class CircularTrackBufferTest {
     public void construtorPadraoUsaACapacidadePadraoDoTrack() {
         assertEquals(Track.DEFAULT_CAPACITY, new CircularTrackBuffer().capacity());
     }
+
+    @Test
+    public void medeOMaiorTempoComOLockTomadoEPermiteZerar() {
+        CircularTrackBuffer b = new CircularTrackBuffer(1024);
+        assertEquals(0L, b.maxLockHoldNanos());
+
+        for (int i = 0; i < 200; i++) {
+            b.add(fix(i, 1f));
+        }
+        b.snapshot();
+        b.stats();
+
+        assertTrue(b.maxLockHoldNanos() > 0L);
+        assertTrue(b.maxLockHoldNanos() < 1_000_000_000L);   // menos de 1 s, com folga enorme
+
+        b.resetLockHold();
+        assertEquals(0L, b.maxLockHoldNanos());
+    }
 }

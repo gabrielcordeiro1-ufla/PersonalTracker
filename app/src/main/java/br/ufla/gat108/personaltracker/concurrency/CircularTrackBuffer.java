@@ -5,6 +5,7 @@ import br.ufla.gat108.personaltracker.domain.Track;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -23,6 +24,7 @@ import java.util.concurrent.locks.ReentrantLock;
 public final class CircularTrackBuffer {
 
     private final ReentrantLock lock = new ReentrantLock();
+    private final AtomicLong maxHoldNanos = new AtomicLong();
     private final Track track;   // só é tocado com o lock tomado
 
     public CircularTrackBuffer() {
@@ -34,21 +36,21 @@ public final class CircularTrackBuffer {
     }
 
     public void add(Fix fix) {
-        lock.lock();
+        long heldSince = enter();
         try {
             track.addFix(fix);
         } finally {
-            lock.unlock();
+            exit(heldSince);
         }
     }
 
     /** Cópia de todos os fixes guardados, do mais antigo ao mais novo. */
     public List<Fix> snapshot() {
-        lock.lock();
+        long heldSince = enter();
         try {
             return track.getFixes();
         } finally {
-            lock.unlock();
+            exit(heldSince);
         }
     }
 
@@ -57,33 +59,56 @@ public final class CircularTrackBuffer {
         if (n < 0) {
             throw new IllegalArgumentException("n não pode ser negativo: " + n);
         }
-        lock.lock();
+        long heldSince = enter();
         try {
             List<Fix> all = track.getFixes();
             return new ArrayList<>(all.subList(Math.max(0, all.size() - n), all.size()));
         } finally {
-            lock.unlock();
+            exit(heldSince);
         }
     }
 
     /** Cópia dos fixes com timestamp em [fromTimestamp, toTimestamp]. */
     public List<Fix> slice(long fromTimestamp, long toTimestamp) {
-        lock.lock();
+        long heldSince = enter();
         try {
             return track.slice(fromTimestamp, toTimestamp);
         } finally {
-            lock.unlock();
+            exit(heldSince);
         }
     }
 
     /** Contadores lidos de uma vez, de forma consistente entre si. */
     public Stats stats() {
-        lock.lock();
+        long heldSince = enter();
         try {
             return new Stats(track.size(), track.getTotalAdded(), track.getLength(), track.getMeanSpeed());
         } finally {
-            lock.unlock();
+            exit(heldSince);
         }
+    }
+
+    /**
+     * Maior tempo, em nanossegundos, que algum acesso ficou com o lock tomado desde a criação ou do
+     * último reset. É o bloqueio máximo (B) que uma tarefa pode sofrer na análise de escalonabilidade.
+     */
+    public long maxLockHoldNanos() {
+        return maxHoldNanos.get();
+    }
+
+    public void resetLockHold() {
+        maxHoldNanos.set(0L);
+    }
+
+    private long enter() {
+        lock.lock();
+        return System.nanoTime();
+    }
+
+    private void exit(long heldSince) {
+        long held = System.nanoTime() - heldSince;
+        maxHoldNanos.accumulateAndGet(held, Math::max);
+        lock.unlock();
     }
 
     public int capacity() {

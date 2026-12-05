@@ -2,6 +2,7 @@ package br.ufla.gat108.personaltracker.service;
 
 import br.ufla.gat108.personaltracker.acquisition.AcquisitionCounters;
 import br.ufla.gat108.personaltracker.concurrency.CircularTrackBuffer;
+import br.ufla.gat108.personaltracker.profiling.Profiler;
 
 /**
  * Estado da aquisição compartilhado entre o serviço (escreve) e a tela (lê). É um singleton
@@ -12,6 +13,7 @@ public final class AcquisitionRuntime {
 
     private static CircularTrackBuffer buffer = new CircularTrackBuffer();
     private static AcquisitionCounters counters = new AcquisitionCounters();
+    private static Profiler profiler = new Profiler();
     private static boolean running;
     private static long startElapsedMs;
     private static String logPath = "";
@@ -24,6 +26,7 @@ public final class AcquisitionRuntime {
     public static synchronized void startSession(long elapsedRealtimeMs, String logFilePath) {
         buffer = new CircularTrackBuffer();
         counters = new AcquisitionCounters();
+        profiler = new Profiler();
         running = true;
         startElapsedMs = elapsedRealtimeMs;
         logPath = logFilePath;
@@ -36,6 +39,8 @@ public final class AcquisitionRuntime {
     public static synchronized CircularTrackBuffer buffer() { return buffer; }
 
     public static synchronized AcquisitionCounters counters() { return counters; }
+
+    public static synchronized Profiler profiler() { return profiler; }
 
     public static synchronized boolean isRunning() { return running; }
 

@@ -76,5 +76,12 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="@string/button_replay" />
+
+        <Button
+            android:id="@+id/performanceButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/button_performance" />
     </LinearLayout>
 </LinearLayout>

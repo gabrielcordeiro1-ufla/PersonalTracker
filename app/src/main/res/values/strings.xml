@@ -12,4 +12,6 @@
     <string name="button_jump">Salto 40 m x3</string>
     <string name="button_noise">Ruído +4 m</string>
     <string name="button_loss">Perda 30% + saltos</string>
+    <string name="button_performance">Desempenho e escalonabilidade</string>
+    <string name="performance_title">Desempenho e escalonabilidade</string>
 </resources>

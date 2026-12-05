@@ -67,6 +67,7 @@ public class MainActivity extends AppCompatActivity {
         binding.startButton.setOnClickListener(v -> onStartClicked());
         binding.stopButton.setOnClickListener(v -> stopService(new Intent(this, AcquisitionService.class)));
         binding.replayButton.setOnClickListener(v -> startActivity(new Intent(this, ReplayActivity.class)));
+        binding.performanceButton.setOnClickListener(v -> startActivity(new Intent(this, PerformanceActivity.class)));
     }
 
     @Override
@@ -114,6 +115,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void render() {
+        long renderStart = System.nanoTime();
         boolean running = AcquisitionRuntime.isRunning();
         AcquisitionCounters.Snapshot s = AcquisitionRuntime.counters().snapshot();
         CircularTrackBuffer.Stats stats = AcquisitionRuntime.buffer().stats();
@@ -151,6 +153,7 @@ public class MainActivity extends AppCompatActivity {
         }
         binding.startButton.setEnabled(!running);
         binding.stopButton.setEnabled(running);
+        AcquisitionRuntime.profiler().record("tela", System.nanoTime() - renderStart);
     }
 
     private boolean isLocationEnabled() {

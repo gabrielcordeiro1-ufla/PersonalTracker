@@ -5,6 +5,8 @@ import br.ufla.gat108.personaltracker.contracts.FixSource;
 import br.ufla.gat108.personaltracker.domain.Fix;
 import br.ufla.gat108.personaltracker.domain.InvalidTrackException;
 
+import br.ufla.gat108.personaltracker.profiling.Profiler;
+
 import java.io.IOException;
 import java.util.function.LongSupplier;
 
@@ -26,18 +28,29 @@ public final class PeriodicAcquisitionTask implements Runnable {
     private final CycleLogWriter log;          // pode ser null
     private final LongSupplier nanoClock;
     private final LongSupplier wallClock;
+    private final Profiler profiler;           // pode ser null
+
+    /** Nome desta tarefa no Profiler e na tabela de escalonabilidade. */
+    public static final String TASK_NAME = "aquisicao";
 
     private long previousStartNanos = -1;
     private long seq;
 
     public PeriodicAcquisitionTask(FixSource source, CircularTrackBuffer buffer, AcquisitionCounters counters,
                                    CycleLogWriter log, LongSupplier nanoClock, LongSupplier wallClock) {
+        this(source, buffer, counters, log, nanoClock, wallClock, null);
+    }
+
+    public PeriodicAcquisitionTask(FixSource source, CircularTrackBuffer buffer, AcquisitionCounters counters,
+                                   CycleLogWriter log, LongSupplier nanoClock, LongSupplier wallClock,
+                                   Profiler profiler) {
         this.source = source;
         this.buffer = buffer;
         this.counters = counters;
         this.log = log;
         this.nanoClock = nanoClock;
         this.wallClock = wallClock;
+        this.profiler = profiler;
     }
 
     @Override
@@ -68,6 +81,9 @@ public final class PeriodicAcquisitionTask implements Runnable {
 
             long cycleNanos = nanoClock.getAsLong() - startNanos;
             counters.recordCycle(accepted, rejected, cycleNanos, intervalMs, lastAccepted);
+            if (profiler != null) {
+                profiler.record(TASK_NAME, cycleNanos);
+            }
             seq++;
 
             if (log != null) {

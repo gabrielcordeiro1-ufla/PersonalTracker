@@ -102,7 +102,8 @@ public class AcquisitionService extends Service {
         }
 
         PeriodicAcquisitionTask task = new PeriodicAcquisitionTask(
-                source, buffer, counters, log, System::nanoTime, System::currentTimeMillis);
+                source, buffer, counters, log, System::nanoTime, System::currentTimeMillis,
+                AcquisitionRuntime.profiler());
         executor = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "acquisition-1Hz"));
         executor.scheduleAtFixedRate(task, PERIOD_MS, PERIOD_MS, TimeUnit.MILLISECONDS);
     }
