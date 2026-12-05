@@ -364,7 +364,7 @@
 ## D-47 — Validação em dados retidos e ajuste da data de congelamento
 - Data: 28/11/2026
 - Decisão: o modelo é treinado, congelado e só então pontuado no dia retido; paradas em lugar desconhecido contam como erro (destino desconhecido). Retidos = 30% dos dias mais recentes (mínimo 1), como na proposta. Reportam-se três esquemas: retido, sequencial (só passado) e um dia de fora (declarado como usando dias futuros no treino). Métrica: acerto quando prevê, cobertura e acerto contando abstenção como erro, ao lado de uma base (lugar mais visitado).
-- Ajuste em relação à PROPOSAL: a data de congelamento prevista (20/10/2026) passou antes de haver dados suficientes; o congelamento passa a ser em [PREENCHER], antes de olhar qualquer resultado nos dias retidos. A lista de dias de treino e retidos é commitada nessa data.
+- Ajuste em relação à PROPOSAL: a data de congelamento prevista (20/10/2026) passou antes de haver dados suficientes; o congelamento passa a ser em (25/11/2026), antes de olhar qualquer resultado nos dias retidos. A lista de dias de treino e retidos é commitada nessa data.
 - Limitação: amostra pequena (poucos dias), então a métrica tem incerteza grande; isso é dito no relatório.
 - Decidido por: Gabriel e Luís Otávio, em 28/11.
 
